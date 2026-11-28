@@ -382,6 +382,31 @@ export function initScenes(ctx) {
   }
 
   return {
+    /** "In Bibliothek speichern" of the send bar. Returns a message, or null if cancelled. */
+    async saveToLibrary() {
+      if (!cur) return null;
+      const before = cur.doc.title || cur.name || 'Animation';
+      const title = window.prompt('Unter welchem Namen in der Bibliothek speichern?', before)?.trim();
+      if (!title) return null;
+      // an unchanged name keeps the file it came from; a new name makes a new file
+      const name = cur.name && title === before ? cur.name : slug(title).toLowerCase();
+      const { scenes: existing } = await api.listScenes();
+      if (name !== cur.name && existing.some((s) => s.name === name) && !confirm(`„${name}“ gibt es schon. Überschreiben?`)) return null;
+      const doc = { ...cur.doc, title };
+      await api.saveScene(name, doc);
+      cur = { doc, name, dirty: false };
+      el.name.value = name;
+      el.editor.value = JSON.stringify(doc, null, 2);
+      await loadLibrary();
+      renderCurrent();
+      return `„${title}“ ist in der Bibliothek gespeichert.`;
+    },
+    /** Show a library entry in the editor. */
+    open(name) {
+      if (cur?.dirty && !confirm('Die Änderungen an der aktuellen Animation sind nicht gespeichert. Trotzdem eine andere öffnen?')) return;
+      cur = null;
+      loadLibrary(name);
+    },
     activate() {
       // refresh the list every time the tab is shown: files may have been added elsewhere
       if (!loaded) {

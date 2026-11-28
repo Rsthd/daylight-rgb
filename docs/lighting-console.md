@@ -7,16 +7,11 @@ contents on the sign before the show, and the console switches between them.
 
 ## In the web page
 
-Start `ko5g.server` and open the tab **Art-Net**: switch the bridge on, set net, subnet, universe, start
-address and optionally the only allowed sender, watch the incoming values, and load scenes onto the
-sign. Settings are kept in `~/.config/ko5g/artnet.json`. Do not run the command line bridge at the same
-time.
-
-### Projects
-
-A project is a named, ordered list of library animations. Put one together by clicking animations,
-save it, and load it onto the sign with one click; the content numbers stay the same every time.
-Projects are kept in `~/.config/ko5g/projects.json`.
+Start `ko5g.server`. Under **Einstellungen** switch the bridge on and set net, subnet, universe, start
+address and optionally the only allowed sender (kept in `~/.config/ko5g/artnet.json`). Under
+**Bibliothek** build a project and load it onto the sign; the order in the project gives the content
+numbers, and projects are kept in `~/.config/ko5g/projects.json`. **Live** shows the incoming values and
+what is running, and can switch too. Do not run the command line bridge at the same time.
 
 ## Prepare (command line instead)
 

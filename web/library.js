@@ -49,7 +49,7 @@ export function sequenceToScene(title, seq, W, H) {
   const keys = [];
   timeline.forEach((p, t) => { if (!t || p !== timeline[t - 1]) keys.push([t, p]); });
   return {
-    format: 'ko5g-scene', version: 1, title, fps: 100 / (unit * (UNIT_MS / 10)),
+    format: 'ko5g-scene', version: 1, kind: 'text', title, fps: 100 / (unit * (UNIT_MS / 10)),
     sprites: { text: { frames: rowsList, colors: Object.fromEntries([...chars].map(([hex, ch]) => [ch, hex])) } },
     scenes: [{ name: title.slice(0, 30), frames: timeline.length,
       layers: [{ type: 'sprite', sprite: 'text', x: 0, y: 0, frame: keys.length > 1 ? { keys, ease: 'step' } : 0 }] }],

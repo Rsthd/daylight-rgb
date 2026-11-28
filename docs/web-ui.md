@@ -8,7 +8,25 @@ The UI text is **German**. All code, comments and these docs are in English.
 
 ## What it can do
 
-The page has two tabs that share one LED preview and one send bar.
+The page has four areas:
+
+| Area | Purpose |
+|---|---|
+| **Live** | what the sign shows now, all stored contents (click to switch), incoming Art-Net |
+| **Erstellen** (create) | text editor or animation editor with Claude, with preview and send bar |
+| **Bibliothek** (library) | an explorer for scene files and projects |
+| **Einstellungen** (settings) | connection, clock, brightness, Wi-Fi switching, Art-Net |
+
+The sign cannot be read back. "Live" shows what this server last stored on it and last switched to; the
+console and the page can both switch, and the latest change wins.
+
+### Library
+
+- Folders for all files, texts and animations, plus projects, with search.
+- Click to select (several are possible), double click to open in the editor. Right click or ⋯ opens the actions.
+- Load onto the sign, rename, duplicate, delete, export, import.
+- **Projects** are ordered lists of files; the order gives the content numbers on the sign. Add files by
+  dragging them onto a project or with "Zu Projekt …", reorder by dragging or with the arrows.
 
 ### Preview
 
@@ -20,7 +38,9 @@ The page has two tabs that share one LED preview and one send bar.
 - The browser renders the exact RGB frames that are sent, so the preview is not an approximation of
   the content, only of how an LED looks.
 
-### Text tab
+### Text editor
+
+"In Bibliothek speichern" stores the draft as a scene file.
 
 | Setting | Options |
 |---|---|
@@ -30,8 +50,6 @@ The page has two tabs that share one LED preview and one send bar.
 | Alignment | left, centre, right (static and blinking text) |
 | Colour | single colour, two-colour gradient, rainbow; plus background colour. Swatches are LED-friendly saturated colours; any colour can be picked |
 | Layout | same content on every panel, a different content per panel (click a panel in the preview to edit it), or one text across the full width |
-| Brightness | fixed 10–100 %, sensor, or off; sent immediately. **Experimental**: the device stores the value but showed no visible change in tests |
-| Clock | sets the display clock to the computer's time |
 
 Other details:
 
@@ -40,15 +58,12 @@ Other details:
 - <kbd>Cmd</kbd>/<kbd>Ctrl</kbd> + <kbd>Enter</kbd> sends.
 - The page shows whether the preview is what was last sent from this browser.
 
-### Animations tab
+### Animation editor
 
-Works with [ko5g-scene](scene-format.md) files.
+Works with [ko5g-scene](scene-format.md) files, opened from the library or created new. For files with
+several scenes, the preview can play them in display order or one scene on its own.
 
-- **Library**: lists the files on the server (`scenes/`), each with a thumbnail. Clicking an entry
-  previews it. For files with several scenes, the preview can play them in display order (with
-  `repeat` in `auto` mode) or play one scene on its own.
-- **Import**: through a file picker, or by dragging a `.scene.json` file onto the panel. Imported
-  files are validated by rendering them.
+- **Import**: in the library, or by dragging a `.scene.json` file onto the editor.
 - **Export**: downloads the current document as `<name>.scene.json`.
 - **Save / delete**: stores the current document in the server library. Names may contain only
   `A–Z a–z 0–9 _ -`, at most 64 characters. Overwriting and deleting ask for confirmation.
@@ -66,12 +81,16 @@ All files are plain ES modules in `web/`, with no build step and no dependencies
 | File | Role |
 |---|---|
 | `index.html`, `styles.css` | markup and styles |
-| `app.js` | text tab: state, form binding, rendering, sending, history, brightness, clock, connection handling, tab switching |
+| `app.js` | text editor: state, form binding, rendering, sending, history, brightness, clock, navigation |
+| `explorer.js` | library: folders, projects, file actions |
+| `live-ui.js` | live area and Art-Net settings |
+| `library.js` | thumbnails, text drafts as scene files |
+| `status-ui.js`, `wifi-ui.js`, `progress-ui.js` | connection state, Wi-Fi switching, upload progress |
 | `render.js` | turns the text-tab state into frames (`buildSequence`) |
 | `font5x8.js` | the pixel font; also read by `ko5g/scene.py` (see below) |
 | `preview.js` | `LedPreview`: draws frames on a canvas as LEDs and plays them |
 | `scene.js` | ko5g-scene interpreter (`Renderer`, `renderDoc`), DOM-free |
-| `scenes-ui.js` | animations tab: library, preview selection, import/export, editor, AI box |
+| `scenes-ui.js` | animation editor: preview selection, export, JSON editor, AI box |
 | `api.js` | HTTP client for `ko5g.server`, mock mode |
 
 ### Frames

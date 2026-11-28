@@ -73,38 +73,46 @@ const scenes = initScenes({
   setCanSend(ok) { sceneCanSend = ok; updateSendButton(); },
 });
 
-const TABS = { status: '#tabStatus', text: '#tabText', scenes: '#tabScenes', artnet: '#tabArtnet' };
+const SCREENS = ['live', 'text', 'scenes', 'library', 'settings'];
+const NAV = { live: '#navLive', create: '#navCreate', library: '#navLibrary', settings: '#navSettings' };
+let createKind = store.get('createKind', 'text');
 function setMode(m) {
-  if (!TABS[m]) m = 'text';
+  m = { status: 'settings', artnet: 'live', create: createKind }[m] ?? m;
+  if (!SCREENS.includes(m)) m = 'text';
   mode = m;
   store.set('mode', m);
-  const sc = m === 'scenes';
-  for (const [name, id] of Object.entries(TABS)) {
-    $(id).setAttribute('aria-selected', String(name === m));
-    $(id).tabIndex = name === m ? 0 : -1;
-  }
+  const creating = m === 'text' || m === 'scenes';
+  if (creating) { createKind = m; store.set('createKind', m); }
+  const area = creating ? 'create' : m;
+  for (const [name, id] of Object.entries(NAV)) $(id).setAttribute('aria-selected', String(name === area));
+  $('#tabText').setAttribute('aria-selected', String(m === 'text'));
+  $('#tabScenes').setAttribute('aria-selected', String(m === 'scenes'));
   document.body.dataset.screen = m;
-  $('#saveText').hidden = m !== 'text';
-  $('#statusPanel').hidden = m !== 'status';
-  $('#artnetPanel').hidden = m !== 'artnet';
+  $('#createBar').hidden = !creating;
+  $('#sceneNew').hidden = m !== 'scenes';
+  $('#saveText').hidden = !creating;
+  $('#livePanel').hidden = m !== 'live';
+  $('#libraryPanel').hidden = m !== 'library';
+  $('#settingsPanel').hidden = m !== 'settings';
   $('#controls').hidden = m !== 'text';
-  $('#scenesPanel').hidden = !sc;
+  $('#scenesPanel').hidden = m !== 'scenes';
   renderHistory();
-  if (sc) {
+  if (m === 'scenes') {
     preview.setSelected(null);
     $('#warn').textContent = '';
     scenes.activate();
   } else syncForm();
   updateSendButton();
+  document.dispatchEvent(new CustomEvent('screen', { detail: m }));
 }
-for (const [name, id] of Object.entries(TABS)) $(id).addEventListener('click', () => setMode(name));
-$('#conn').addEventListener('click', () => setMode('status'));
-$('.modes').addEventListener('keydown', (e) => {
-  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-  const names = Object.keys(TABS);
-  setMode(names[(names.indexOf(mode) + (e.key === 'ArrowRight' ? 1 : names.length - 1)) % names.length]);
-  $(TABS[mode]).focus();
-});
+for (const [name, id] of Object.entries(NAV)) $(id).addEventListener('click', () => setMode(name));
+$('#tabText').addEventListener('click', () => setMode('text'));
+$('#tabScenes').addEventListener('click', () => setMode('scenes'));
+$('#conn').addEventListener('click', () => setMode('settings'));
+$('#sceneNew').addEventListener('click', () => setMode('scenes'));
+// from the library: open in the editor, or start something new
+document.addEventListener('open-scene', (e) => { setMode('scenes'); scenes.open(e.detail); });
+document.addEventListener('goto-screen', (e) => setMode(e.detail));
 
 // ---------- building the static parts of the form ----------
 function buildFontTiles() {
@@ -228,6 +236,8 @@ const NUMERIC = new Set(['lines', 'speed', 'blinkHz']);
 
 $('#controls').addEventListener('input', onInput);
 $('#controls').addEventListener('change', onInput);
+$('#brightBox').addEventListener('input', onInput);
+$('#brightBox').addEventListener('change', onInput);
 function onInput(e) {
   const t = e.target;
   if (t.type === 'radio' && !t.checked) return;
@@ -287,10 +297,20 @@ function updateDraftState() {
 function updateSendButton() {
   const b = $('#send');
   b.disabled = sending || (mode === 'scenes' ? !sceneCanSend : !seq || seq.tooLong);
+  $('#saveText').disabled = mode === 'scenes' ? !sceneCanSend : !seq || seq.tooLong;
 }
 
 // ---------- save a text to the library ----------
 $('#saveText').addEventListener('click', async () => {
+  if (mode === 'scenes') {
+    try {
+      const message = await scenes.saveToLibrary();
+      if (message) $('#warn').textContent = message;
+    } catch (err) {
+      $('#warn').textContent = `Nicht gespeichert: ${err.message}`;
+    }
+    return;
+  }
   if (!seq || seq.tooLong) return;
   const suggested = [state.zones[0].text, state.zones[0].text2].filter(Boolean).join(' ') || 'Text';
   const title = window.prompt('Unter welchem Namen in der Bibliothek speichern?', suggested)?.trim();
@@ -326,7 +346,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 async function send() {
-  if (sending || mode === 'status' || mode === 'artnet') return;
+  if (sending || (mode !== 'text' && mode !== 'scenes')) return;
   if (mode === 'scenes' ? !sceneCanSend : !seq || seq.tooLong) return;
   sending = true;
   const b = $('#send');

@@ -31,8 +31,8 @@ def save(name: str, scenes: list, valid) -> list:
     name = str(name).strip()[:60]
     if not name:
         raise ValueError("Name des Projekts fehlt")
-    if not isinstance(scenes, list) or not scenes or not all(isinstance(s, str) and valid(s) for s in scenes):
-        raise ValueError("Ein Projekt braucht mindestens eine Animation aus der Bibliothek")
+    if not isinstance(scenes, list) or not all(isinstance(s, str) and valid(s) for s in scenes):
+        raise ValueError("Ein Projekt kann nur Animationen aus der Bibliothek enthalten")
     items = [p for p in load() if p["name"] != name] + [{"name": name, "scenes": scenes}]
     items.sort(key=lambda p: p["name"].lower())
     _write(items)

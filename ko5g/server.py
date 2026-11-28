@@ -47,7 +47,8 @@ def scenes_api(method: str, parts: list, body):
                 try:
                     with open(os.path.join(SCENES, fn), encoding="utf-8") as f:
                         doc = json.load(f)
-                    out.append({"name": fn[:-11], "title": doc.get("title", fn[:-11]),
+                    kind = doc.get("kind") or ("text" if list(doc.get("sprites", {})) == ["text"] else "animation")
+                    out.append({"name": fn[:-11], "title": doc.get("title", fn[:-11]), "kind": kind,
                                 "scenes": len(doc.get("scenes", [])),
                                 "frames": sum(int(s.get("frames", 0)) for s in doc.get("scenes", []))})
                 except (OSError, ValueError):

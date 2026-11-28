@@ -63,3 +63,49 @@ export KO5G_HOST=<display-ip>
 ```
 
 `status` prints the size, the panels and the current composition. If it works, the setup is complete.
+
+## Setting up another computer (Ethernet)
+
+Starting from a fresh clone. Replace the placeholders as in [Connecting a computer](#connecting-a-computer).
+Use an address for the computer that neither the display nor another computer on that link uses.
+
+1. Get the project:
+
+   ```sh
+   git clone https://github.com/henriSchulz/daylight-rgb.git
+   cd daylight-rgb
+   python3 -m venv .venv
+   .venv/bin/pip install -r requirements.txt
+   ```
+
+2. Plug in the cable and give the adapter a static address, without a router/gateway:
+
+   | System | How |
+   |---|---|
+   | macOS | `sudo networksetup -setmanual "<service>" <computer-ip> <netmask>` |
+   | Linux | `sudo ip addr add <computer-ip>/24 dev <interface>` (lasts until reboot) |
+   | Windows | enter the address in the adapter's IPv4 properties |
+
+3. Check the connection. `status` should print the size of the sign:
+
+   ```sh
+   ping <display-ip>
+   KO5G_HOST=<display-ip> .venv/bin/python -m ko5g status
+   ```
+
+4. Start the server and open <http://127.0.0.1:8080>:
+
+   ```sh
+   KO5G_HOST=<display-ip> .venv/bin/python -m ko5g.server --bind 127.0.0.1
+   ```
+
+On Windows set the variable separately (PowerShell: `$env:KO5G_HOST = "<display-ip>"`) and use
+`.venv\Scripts\python`. The project has not been tested on Linux or Windows.
+
+What a clone does not bring along:
+
+- Wi-Fi switching settings are stored per computer in `~/.config/ko5g/`. Over Ethernet leave switching off.
+- Switching Wi-Fi automatically and `tools/video.py` need macOS; the video tool also needs the Xcode
+  command line tools.
+- Generating animations needs the Claude CLI, installed and signed in ([ai-generation.md](ai-generation.md)).
+

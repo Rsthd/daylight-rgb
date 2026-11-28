@@ -1,6 +1,8 @@
 // Client for ko5g/server.py (served from the same origin, default http://localhost:8080).
 // Open the page with ?mock to try the whole flow without a display.
 // Open with ?api=http://host:port to talk to a server on another origin.
+import { withProgress } from './progress-ui.js';
+
 const params = new URLSearchParams(location.search);
 export const MOCK = params.has('mock');
 const BASE = (params.get('api') ?? '').replace(/\/$/, '');
@@ -53,7 +55,8 @@ export async function upload(name, frames) {
   };
   if (MOCK) { await wait(600 + frames.length * 8); return { ok: true, composition: { spot_count: 1, frames_per_spot: [frames.length] } }; }
   // server merges and RLE-compresses; measured ~30 ms per frame, timeout with 2x margin
-  return call('/api/upload', body, 20000 + frames.length * 60);
+  // the extra 90 s cover joining the sign's Wi-Fi and going back
+  return withProgress(() => call('/api/upload', body, 110000 + frames.length * 60));
 }
 
 export async function setBrightness(level) {
@@ -99,5 +102,5 @@ export async function generate(prompt, scene) {
 /** Server renders with the Python reference interpreter and uploads. */
 export async function playScene(doc, totalFrames) {
   if (MOCK) { await wait(600 + totalFrames * 4); return { ok: true }; }
-  return call('/api/scene/play', doc, 20000 + totalFrames * 60);
+  return withProgress(() => call('/api/scene/play', doc, 110000 + totalFrames * 60));
 }

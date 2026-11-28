@@ -10,7 +10,9 @@ import contextlib
 import json
 import os
 import re
+import socket
 import threading
+import time
 import traceback
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
@@ -18,6 +20,7 @@ from PIL import Image
 
 from . import Display, MODES
 from . import frames as fr
+from . import wifi
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = os.path.join(ROOT, "web")
@@ -67,12 +70,66 @@ def scenes_api(method: str, parts: list, body):
     if len(parts) == 2 and parts[1] == "play" and method == "POST":
         with open(path, encoding="utf-8") as f:
             doc = json.load(f)
-        return {"composition": display.play_scene(doc, log=lambda *_: None).to_dict()}
+        _step("Bilder werden berechnet")
+        return {"composition": display.play_scene(doc, progress=_sent, log=lambda *_: None).to_dict()}
     raise KeyError("/api/scenes/" + "/".join(parts))
 LOCK = threading.Lock()          # the controller handles one connection at a time
 display: Display | None = None
 ALLOW_REMOTE_GENERATE = False    # /api/generate runs the Claude CLI at the user's expense: localhost only
 MODEL_RE = re.compile(r"^[a-z][a-z0-9.\-\[\]]{0,63}$")
+
+
+PROGRESS = {"id": 0, "active": False, "text": "", "spot": 0, "frame": 0, "frames": 0, "error": None, "start": 0.0}
+
+
+LAST_CHECK = None   # result of the last time the sign was needed: {ok, error, at}
+
+
+def _step(text: str, spot: int = 0, frame: int = 0, frames: int = 0):
+    PROGRESS.update(text=text, spot=spot, frame=frame, frames=frames)
+
+
+def _sent(spot: int, i: int, n: int):
+    if i == n:
+        _step("Display speichert")
+    else:
+        _step("Übertragen", spot, i, n)
+
+
+def _checked(error):
+    global LAST_CHECK
+    LAST_CHECK = {"ok": error is None, "error": error, "at": time.time()}
+
+
+def _wifi_log(message: str):
+    print(message, flush=True)
+    _step(message.replace("Wi-Fi: joining", "WLAN: verbinde mit").replace("Wi-Fi: back to", "WLAN: zurück zu")
+          if "joining" in message or "back to" in message else "WLAN: zurück ins vorherige Netz")
+
+
+def _network() -> dict:
+    """What the status screen shows. Never touches the display while it is busy."""
+    host = display.conn.host
+    local_ip = target = None
+    try:
+        target = socket.gethostbyname(host)
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:   # sends nothing, only picks the route
+            s.connect((target, 2101))
+            local_ip = s.getsockname()[0]
+    except OSError:
+        pass
+    busy, reachable = PROGRESS["active"], False
+    # another short request (e.g. /api/status) may hold the lock: wait for it instead of calling that "busy"
+    if not busy and LOCK.acquire(timeout=5):
+        try:
+            reachable = wifi.reachable(host)
+        finally:
+            LOCK.release()
+    else:
+        busy = True
+    same = bool(local_ip and target) and local_ip.rsplit(".", 1)[0] == target.rsplit(".", 1)[0]
+    return {"host": host, "local_ip": local_ip, "same_subnet": same, "reachable": reachable,
+            "busy": busy, "wifi": wifi.public(), "last_check": LAST_CHECK}
 
 
 def _spot_from_rgb(spot: dict) -> dict:
@@ -94,19 +151,28 @@ def api(path: str, body: dict, method: str = "POST"):
     if path == "/api/scenes" or path.startswith("/api/scenes/"):
         return scenes_api(method, [p for p in path[len("/api/scenes"):].split("/") if p], body)
     if path == "/api/scene/play" and method == "POST":
-        return {"composition": d.play_scene(body, log=lambda *_: None).to_dict()}
+        _step("Bilder werden berechnet")
+        return {"composition": d.play_scene(body, progress=_sent, log=lambda *_: None).to_dict()}
+    if path == "/api/wifi/test":
+        if not wifi.load()["enabled"]:
+            raise ValueError("Der WLAN-Wechsel ist ausgeschaltet")
+        _step("Display gefunden")
+        return {}
     if path == "/api/status":
+        if not wifi.reachable(d.conn.host):   # answer quickly instead of running into long timeouts
+            return {"offline": True, **({"config": d._cfg.to_dict()} if d._cfg else {})}
         return d.info()
     if path == "/api/upload":
         spots = [_spot_from_rgb(s) for s in body["spots"]]
-        comp = d.upload(spots, body.get("mode", "manual_spots"), body.get("params"), log=lambda *_: None)
+        comp = d.upload(spots, body.get("mode", "manual_spots"), body.get("params"), progress=_sent,
+                        log=lambda *_: None)
         return {"composition": comp.to_dict()}
     if path == "/api/text":
         spot = d.make_text_spot(body["text"], color=body.get("color", "ff0000"),
                                 background=body.get("background", "000000"), scroll=bool(body.get("scroll")),
                                 layout=body.get("layout", "panels"), step=int(body.get("step", 1)),
                                 duration=body.get("duration"))
-        return {"composition": d.upload([spot], log=lambda *_: None).to_dict()}
+        return {"composition": d.upload([spot], progress=_sent, log=lambda *_: None).to_dict()}
     if path == "/api/datetime":
         d.set_time()
         return {}
@@ -147,8 +213,34 @@ class Handler(SimpleHTTPRequestHandler):
             path = self.path.split("?")[0]
             # library file access never talks to the display, so it must not wait behind a slow device request
             library = (path == "/api/scenes" or path.startswith("/api/scenes/")) and not path.endswith("/play")
-            with contextlib.nullcontext() if library else LOCK:
-                result = api(path, body, method)
+            uploads = method == "POST" and (path in ("/api/upload", "/api/text", "/api/scene/play", "/api/wifi/test")
+                                            or path.startswith("/api/scenes/") and path.endswith("/play"))
+            if path == "/api/progress":
+                result = {**PROGRESS, "seconds": time.time() - PROGRESS["start"]}
+            elif path == "/api/network":
+                result = _network()
+            elif path == "/api/wifi":
+                result = self._wifi(body, method)
+            else:
+                with contextlib.nullcontext() if library else LOCK:
+                    if not uploads:
+                        result = api(path, body, method)
+                    else:
+                        PROGRESS.update(id=PROGRESS["id"] + 1, active=True, error=None, start=time.time())
+                        _step("Vorbereiten")
+                        try:
+                            if not wifi.load()["enabled"] and not wifi.reachable(display.conn.host, timeout=5):
+                                raise wifi.WifiError("Display nicht erreichbar. Verbinde den Computer mit dem WLAN des "
+                                                     "Displays oder schalte unter Status den WLAN-Wechsel ein.")
+                            with wifi.session(display.conn.host, log=_wifi_log):
+                                result = api(path, body, method)
+                            _checked(None)
+                        except Exception as e:
+                            _checked(str(e))
+                            PROGRESS["error"] = str(e)
+                            raise
+                        finally:
+                            PROGRESS["active"] = False
             self._json(200, {"ok": True, **result})
         except FileNotFoundError:
             self._json(404, {"ok": False, "error": "not found"})
@@ -158,9 +250,32 @@ class Handler(SimpleHTTPRequestHandler):
             traceback.print_exc()
             self._json(500, {"ok": False, "error": str(e)})
 
+    def _wifi(self, body, method):
+        if method != "POST":
+            return wifi.public()
+        # changing the network of this computer: only from this computer, and only as real JSON
+        # (other web sites cannot send that content type without permission)
+        if self.client_address[0] not in ("127.0.0.1", "::1") or \
+                not self.headers.get("Content-Type", "").startswith("application/json"):
+            raise PermissionError("WLAN-Einstellungen nur von diesem Computer aus änderbar")
+        return wifi.save(body)
+
+    def end_headers(self):
+        # always revalidate: a cached app.js next to a new index.html leaves parts of the page dead
+        self.send_header("Cache-Control", "no-cache")
+        if self.path.split("?")[0] in ("/", "/index.html"):
+            self.send_header("Clear-Site-Data", '"cache"')   # drop files cached before no-cache was sent
+        super().end_headers()
+
+    def log_request(self, code="-", size="-"):
+        if not self.path.startswith(("/api/progress", "/api/network")):   # polled all the time
+            super().log_request(code, size)
+
     def do_GET(self):
         if self.path.startswith("/api/"):
             return self._handle_api({}, "GET")
+        if self.path.split("?")[0] in ("/", "/index.html"):
+            del self.headers["If-Modified-Since"]   # always a full answer, so the header above takes effect
         return super().do_GET()
 
     def do_DELETE(self):

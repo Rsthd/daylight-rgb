@@ -9,11 +9,14 @@
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 <script type="module" src="app.js"></script>
+<script type="module" src="wifi-ui.js"></script>
+<script type="module" src="status-ui.js"></script>
 </head>
 <body>
 <header class="top">
   <h1 class="mark">Daylight</h1>
-  <nav class="modes" role="tablist" aria-label="Was gestaltet wird">
+  <nav class="modes" role="tablist" aria-label="Ansicht">
+    <button type="button" role="tab" id="tabStatus" aria-controls="statusPanel" aria-selected="false">Status</button>
     <button type="button" role="tab" id="tabText" aria-controls="controls" aria-selected="true">Text</button>
     <button type="button" role="tab" id="tabScenes" aria-controls="scenesPanel" aria-selected="false">Animationen</button>
   </nav>
@@ -133,14 +136,44 @@
         <p class="hint">Wird sofort ans Display geschickt. Noch experimentell: Das Display speichert den Wert, zeigt ihn in Tests aber nicht immer.</p>
         <p class="result" id="brightResult" aria-live="polite"></p>
       </div>
+    </div>
+  </form>
 
+  <section class="status" id="statusPanel" role="tabpanel" aria-labelledby="tabStatus" hidden>
+    <div class="col">
+      <h2 class="col-title">Verbindung</h2>
+      <dl class="facts">
+        <dt>Display</dt><dd id="stSign">wird geprüft …</dd>
+        <dt>Adresse</dt><dd id="stHost">–</dd>
+        <dt>Computer</dt><dd id="stNet">–</dd>
+        <dt>WLAN-Wechsel</dt><dd id="stSwitch">–</dd>
+        <dt>Letzter Versuch</dt><dd id="stCheck">noch nicht geprüft</dd>
+        <dt>Inhalt</dt><dd id="stContent">–</dd>
+      </dl>
+      <p class="hint" id="stHint" aria-live="polite"></p>
+      <p class="hint">Den Namen des aktuellen WLANs gibt macOS nicht an Programme weiter, deshalb steht hier die Adresse.</p>
       <div class="field">
         <span class="field-label">Uhr des Displays</span>
         <button type="button" class="quiet" id="clock">Auf jetzt stellen</button>
         <p class="result" id="clockResult" aria-live="polite"></p>
       </div>
     </div>
-  </form>
+    <div class="col" id="wifiField">
+      <h2 class="col-title">WLAN zum Senden</h2>
+      <label class="check"><input type="checkbox" id="wifiOn"><span>Beim Senden ins Schild-WLAN wechseln und danach zurück</span></label>
+      <label class="wifi-input">Schild-WLAN<input type="text" id="wifiSsid" spellcheck="false"></label>
+      <label class="wifi-input">Passwort<input type="password" id="wifiPass" autocomplete="new-password"></label>
+      <label class="wifi-input">Zurück zu (optional)<input type="text" id="wifiBack" spellcheck="false"></label>
+      <label class="wifi-input">Passwort<input type="password" id="wifiBackPass" autocomplete="new-password"></label>
+      <div class="scene-actions">
+        <button type="button" class="quiet strong" id="wifiSave">Speichern</button>
+        <button type="button" class="quiet" id="wifiTest">Jetzt testen</button>
+      </div>
+      <p class="hint">Der Test wechselt kurz ins Schild-WLAN und zurück. Am Inhalt des Displays ändert er nichts.</p>
+      <p class="result" id="wifiResult" aria-live="polite"></p>
+      <p class="hint">Während des Sendens hat der Computer kein Internet. Ohne Rückkehr-Netz wird das WLAN kurz aus- und eingeschaltet. Nur macOS.</p>
+    </div>
+  </section>
 
   <section class="scenes" id="scenesPanel" role="tabpanel" aria-labelledby="tabScenes" hidden>
     <form class="ai" id="aiForm" autocomplete="off">

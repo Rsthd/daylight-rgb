@@ -72,15 +72,19 @@ const scenes = initScenes({
   setCanSend(ok) { sceneCanSend = ok; updateSendButton(); },
 });
 
+const TABS = { status: '#tabStatus', text: '#tabText', scenes: '#tabScenes' };
 function setMode(m) {
+  if (!TABS[m]) m = 'text';
   mode = m;
   store.set('mode', m);
   const sc = m === 'scenes';
-  $('#tabText').setAttribute('aria-selected', String(!sc));
-  $('#tabScenes').setAttribute('aria-selected', String(sc));
-  $('#tabText').tabIndex = sc ? -1 : 0;
-  $('#tabScenes').tabIndex = sc ? 0 : -1;
-  $('#controls').hidden = sc;
+  for (const [name, id] of Object.entries(TABS)) {
+    $(id).setAttribute('aria-selected', String(name === m));
+    $(id).tabIndex = name === m ? 0 : -1;
+  }
+  document.body.dataset.screen = m;
+  $('#statusPanel').hidden = m !== 'status';
+  $('#controls').hidden = m !== 'text';
   $('#scenesPanel').hidden = !sc;
   renderHistory();
   if (sc) {
@@ -90,13 +94,13 @@ function setMode(m) {
   } else syncForm();
   updateSendButton();
 }
-$('#tabText').addEventListener('click', () => setMode('text'));
-$('#tabScenes').addEventListener('click', () => setMode('scenes'));
+for (const [name, id] of Object.entries(TABS)) $(id).addEventListener('click', () => setMode(name));
+$('#conn').addEventListener('click', () => setMode('status'));
 $('.modes').addEventListener('keydown', (e) => {
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-  const next = mode === 'text' ? 'scenes' : 'text';
-  setMode(next);
-  $(next === 'text' ? '#tabText' : '#tabScenes').focus();
+  const names = Object.keys(TABS);
+  setMode(names[(names.indexOf(mode) + (e.key === 'ArrowRight' ? 1 : names.length - 1)) % names.length]);
+  $(TABS[mode]).focus();
 });
 
 // ---------- building the static parts of the form ----------
@@ -301,7 +305,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 async function send() {
-  if (sending) return;
+  if (sending || mode === 'status') return;
   if (mode === 'scenes' ? !sceneCanSend : !seq || seq.tooLong) return;
   sending = true;
   const b = $('#send');
@@ -429,7 +433,7 @@ $('#clock').addEventListener('click', async () => {
 });
 
 // ---------- connection ----------
-let retryTimer, failures = 0;
+let retryTimer;
 async function connect() {
   clearTimeout(retryTimer);
   const conn = $('#conn');
@@ -443,20 +447,14 @@ async function connect() {
       panels = ps;
       if (changed) setupPanels();
     }
-    failures = 0;
-    conn.dataset.state = s.mock ? 'mock' : 'ok';
-    $('#connText').textContent = s.mock
-      ? 'Testmodus ohne Display'
-      : `Verbunden, ${config.width} × ${config.height} LEDs auf ${panels.length} Panels`;
-  } catch (err) {
-    failures += 1;
-    const delay = failures < 3 ? 3 : 20;
-    conn.dataset.state = failures < 3 ? 'wait' : 'down';
-    $('#connText').textContent = failures < 3
-      ? 'Display antwortet gerade nicht, versuche es gleich noch einmal …'
-      : `Display nicht erreichbar (${err.message}). Neuer Versuch in ${delay} s.`;
-    retryTimer = setTimeout(connect, delay * 1000);
-    return;
+    if (s.mock) {
+      conn.dataset.state = 'mock';
+      $('#connText').textContent = 'Testmodus ohne Display';
+    } else if (s.offline) {
+      retryTimer = setTimeout(connect, 20000);   // ask again for the display's real size
+    }
+  } catch {
+    retryTimer = setTimeout(connect, 20000);
   }
 }
 
@@ -471,6 +469,6 @@ buildFontTiles();
 buildSwatches();
 setupPanels();
 updatePlayButton();
-setMode(mode);
+setMode(location.hash.slice(1) || mode);   // e.g. #status
 connect();
 console.info(`Daylight UI: duration unit assumed ${UNIT_MS} ms, max ${MAX_FRAMES} frames.`);

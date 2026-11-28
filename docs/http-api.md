@@ -133,3 +133,20 @@ Creates a scene document from a text description with the Claude CLI. Details:
 | 409 | a generation is already running |
 | 422 | the generated scene could not be validated |
 | 500 | device or protocol error (message in `error`) |
+
+## Wi-Fi switching and progress (macOS)
+
+With switching enabled, every upload request first joins the sign's Wi-Fi (unless the sign is already
+reachable) and goes back afterwards. Start the server with the sign's address in that network.
+
+| Method | Path | Body | Purpose |
+|---|---|---|---|
+| GET | `/api/wifi` | – | settings without passwords |
+| POST | `/api/wifi` | `{enabled, ssid, password, return_ssid, return_password}` | save (from this computer only) |
+| POST | `/api/wifi/test` | `{}` | join the sign's Wi-Fi, check the sign, go back |
+| GET | `/api/network` | – | `{host, local_ip, same_subnet, reachable, busy, wifi}` for the status screen |
+| GET | `/api/progress` | – | state of the current or last upload `{id, active, text, spot, frame, frames, error, seconds}` |
+
+The settings are stored in `~/.config/ko5g/wifi.json`. Without `return_ssid`, Wi-Fi is switched off and
+on to get back, because macOS does not tell programs the name of the previous network.
+`/api/status` answers `{"offline": true}` while the sign is not reachable.

@@ -23,8 +23,19 @@ console and the page can both switch, and the latest change wins.
 ### Library
 
 - Folders for all files, texts and animations, plus projects, with search.
-- Click to select (several are possible), double click to open in the editor. Right click or ⋯ opens the actions.
+- Click to select (several are possible). Right click or ⋯ opens the actions.
+- Double click (or "Öffnen") shows the file in its own full screen view: the whole sign on top, below it the three
+  panels enlarged, or one of them alone (click a panel). "Bearbeiten" and "Auf Display senden" are there too.
+  Keys: space pauses, ← → step through frames, ↑ ↓ move to the previous or next file of the list, 1–3 show one
+  panel (0 all), F toggles the browser's full screen, Esc closes.
 - Load onto the sign, rename, duplicate, delete, export, import.
+- Drag a rectangle from an empty spot to select (with Cmd/Ctrl or Shift: add to the selection).
+- File manager controls: click, Cmd/Ctrl-click, Shift-click, arrow keys, Cmd/Ctrl + A, C, X, V, D, Delete,
+  F2 (rename), Enter (open). Paste into a project adds (cut: moves); paste elsewhere makes duplicate files.
+- Drag files (several at once) onto a project or "+ Neues Projekt"; with Shift they are moved. "Alle" is
+  grouped by project.
+- Before loading, the size of the selection is calculated and checked against the sign's storage. This can be
+  switched off under "Einstellungen" → "Speicher" (per browser).
 - **Projects** are ordered lists of files; the order gives the content numbers on the sign. Add files by
   dragging them onto a project or with "Zu Projekt …", reorder by dragging or with the arrows.
 

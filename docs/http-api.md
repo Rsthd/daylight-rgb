@@ -150,6 +150,7 @@ reachable) and goes back afterwards. Start the server with the sign's address in
 | POST | `/api/projects` | `{name, scenes}` | create or overwrite a project |
 | POST | `/api/projects/delete` | `{name}` | delete a project (scenes stay) |
 | POST | `/api/artnet/load` | `{names}` | store these library scenes on the sign |
+| POST | `/api/estimate` | `{names}` | size of these library files as they would be sent, and whether they fit |
 | GET | `/api/network` | – | `{host, local_ip, same_subnet, reachable, busy, wifi}` for the status screen |
 | GET | `/api/progress` | – | state of the current or last upload `{id, active, text, spot, frame, frames, error, seconds}` |
 

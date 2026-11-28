@@ -14,6 +14,16 @@ export function thumbURL(doc, W, H, panels) {
   return c.toDataURL('image/png');
 }
 
+export function sizeText(bytes) {
+  const [value, unit] = bytes >= 1e6 ? [bytes / 1e6, 'MB'] : [bytes / 1e3, 'KB'];
+  return `${value.toLocaleString('de-DE', { maximumFractionDigits: value < 10 ? 1 : 0 })} ${unit}`;
+}
+
+export function percentText(bytes, capacity) {
+  const p = (100 * bytes) / capacity;
+  return p > 0 && p < 0.1 ? 'unter 0,1 %' : `${p.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
+}
+
 export const fileName = (title) => title.trim()
   .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/Ä/g, 'Ae').replace(/Ö/g, 'Oe').replace(/Ü/g, 'Ue').replace(/ß/g, 'ss')
   .replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64).toLowerCase() || 'text';

@@ -13,6 +13,7 @@
 <script type="module" src="status-ui.js"></script>
 <script type="module" src="live-ui.js"></script>
 <script type="module" src="explorer.js"></script>
+<script type="module" src="viewer.js"></script>
 </head>
 <body>
 <header class="top">
@@ -152,6 +153,10 @@
     </div>
     <div class="card">
       <h2 class="col-title">Auf dem Display</h2>
+      <div class="storage" id="anStorage" hidden>
+        <div class="storage-track"><div class="storage-fill" id="anStorageFill"></div></div>
+        <span id="anStorageText"></span>
+      </div>
       <p class="hint" id="anStoredHint"></p>
       <p class="result err" id="anShowResult" aria-live="polite"></p>
       <ol id="anStored" class="an-stored"></ol>
@@ -196,6 +201,11 @@
         <button type="button" class="quiet" id="clock">Auf jetzt stellen</button>
         <p class="result" id="clockResult" aria-live="polite"></p>
       </div>
+    </div>
+    <div class="card">
+      <h2 class="col-title">Speicher</h2>
+      <label class="check"><input type="checkbox" id="checkSize"><span>Vor dem Laden berechnen, ob alles auf das Display passt</span></label>
+      <p class="hint">Aus: Die Bibliothek zeigt keine Größen an und lädt sofort, ohne zu prüfen. Gilt für diesen Browser.</p>
     </div>
     <div class="card">
       <h2 class="col-title">Helligkeit</h2>

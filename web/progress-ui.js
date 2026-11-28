@@ -23,6 +23,9 @@ async function read() {
 
 function show(text, value, state = '') {
   if (!box) build();
+  // a modal dialog covers the page, so the bar moves into it while it is open
+  const host = document.querySelector('dialog[open] [data-progress-host]') ?? document.body;
+  if (box.parentElement !== host) host.append(box);
   box.hidden = false;
   box.dataset.state = state;
   box.toggleAttribute('data-busy', value == null);    // unknown duration: moving bar

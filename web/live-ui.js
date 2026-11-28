@@ -1,4 +1,5 @@
 // Live screen (what the sign shows, switch it) and the Art-Net settings.
+import { percentText, sizeText } from './library.js';
 const $ = (s) => document.querySelector(s);
 const FIELDS = { net: '#anNet', subnet: '#anSubnet', universe: '#anUniverse', address: '#anAddress', source: '#anSource' };
 let filled = false;
@@ -40,7 +41,14 @@ function showArtnet(a) {
 }
 
 async function showStored() {
-  const { items, at, current } = await call('/api/stored');
+  const { items, at, current, capacity } = await call('/api/stored');
+  const known = items.length > 0 && items.every((i) => i.bytes != null);
+  const used = known ? items.reduce((s, i) => s + i.bytes, 0) : 0;
+  $('#anStorage').hidden = !items.length;
+  $('#anStorageText').textContent = known
+    ? `${sizeText(used)} von ${sizeText(capacity)} belegt (${percentText(used, capacity)}) · ${sizeText(capacity - used)} frei · ${items.reduce((s, i) => s + i.frames, 0).toLocaleString('de-DE')} Bilder`
+    : 'Speicherbedarf erst nach dem nächsten Laden bekannt.';
+  $('#anStorageFill').style.width = known ? `${Math.max(0.5, (100 * used) / capacity)}%` : '0';
   const key = JSON.stringify([at, items.length]);
   if ($('#anStored').dataset.key !== key) {
     $('#anStored').dataset.key = key;
@@ -52,7 +60,7 @@ async function showStored() {
       const img = el('img');
       img.alt = '';
       if (item.png) img.src = item.png;
-      b.append(el('b', 'an-number', i + 1), img, el('span', 'an-title', item.title), el('small', null, `${item.frames} Bilder`));
+      b.append(el('b', 'an-number', i + 1), img, el('span', 'an-title', item.title), el('small', null, `${item.frames} Bilder${item.bytes != null ? ` · ${sizeText(item.bytes)}` : ''}`));
       b.addEventListener('click', () => showContent(i + 1));
       li.append(b);
       return li;

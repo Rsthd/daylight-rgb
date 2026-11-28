@@ -57,8 +57,9 @@ export class LedPreview {
     if (!this.W) return;
     const cw = this.canvas.parentElement.clientWidth;
     const n = this.panels.length;
-    // always one row, like the real sign
-    const pitch = cw / (this.W + GAP * (n - 1) + 2 * PAD);
+    // always one row, like the real sign; the viewer also shows single panels
+    const columns = this.panels.reduce((sum, p) => sum + p.width, 0);
+    const pitch = cw / (columns + GAP * (n - 1) + 2 * PAD);
     this.rects = [];
     let x = PAD * pitch;
     for (const p of this.panels) {

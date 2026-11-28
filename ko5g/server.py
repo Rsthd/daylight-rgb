@@ -102,6 +102,48 @@ def _sent(spot: int, i: int, n: int):
 
 
 STORED_PATH = os.path.expanduser("~/.config/ko5g/stored.json")
+# SD card of the tested sign as shown in its web interface; sizes here are the bytes sent to it
+CAPACITY = 916_000_000
+MAX_FRAMES_PER_SPOT, MAX_SPOTS = 65535, 512
+_SIZES: dict = {}   # (path, mtime) -> [(name, pictures, bytes)] per content
+
+
+def _measure(name: str) -> list:
+    """Render a library file the way it would be sent, without sending it."""
+    from .frames import build_spot, merge_frames, rle_encode
+    from .scene import Renderer, load, to_spots
+    path = _scene_path(name)
+    key = (path, os.path.getmtime(path))
+    if key not in _SIZES:
+        doc = load(path)
+        if display._cfg is not None:
+            _SIZES[key] = [(s["name"], len(s["frames"]), sum(map(len, s["frames"]))) for s in to_spots(doc, display._cfg)[0]]
+        else:       # configuration not read yet: compress the pictures in plain order, nearly the same size
+            r, out = Renderer(doc), []
+            for i, sc in enumerate(doc["scenes"]):
+                pictures = merge_frames(r.frames(sc), r.duration_units(sc))
+                size = sum(8 + min(len(im.tobytes()), len(rle_encode(im.tobytes()))) for im, _ in pictures)
+                out.append((sc.get("name", f"Szene {i + 1}"), len(pictures), size))
+            return out
+    return _SIZES[key]
+
+
+def _estimate(names: list) -> dict:
+    missing = [n for n in names if not os.path.exists(_scene_path(n))]
+    contents = [c for n in names if n not in missing for c in _measure(n)]
+    size = sum(c[2] for c in contents)
+    problems = []
+    if missing:
+        problems.append("nicht mehr in der Bibliothek: " + ", ".join(missing))
+    if size > CAPACITY:
+        problems.append("größer als der Speicher")
+    if len(contents) > MAX_SPOTS:
+        problems.append(f"mehr als {MAX_SPOTS} Inhalte")
+    if any(c[1] > MAX_FRAMES_PER_SPOT for c in contents):
+        problems.append(f"ein Inhalt hat mehr als {MAX_FRAMES_PER_SPOT} Bilder")
+    notes = ["das Lichtpult erreicht nur die Inhalte 1 bis 255"] if len(contents) > 255 else []
+    return {"contents": len(contents), "frames": sum(c[1] for c in contents), "bytes": size, "capacity": CAPACITY,
+            "fits": not problems, "problems": problems, "notes": notes}
 
 
 CURRENT = None   # what this server last switched to: {content, frame, hold, source, at}
@@ -114,6 +156,9 @@ def _now_showing(content: int, frame: int = 0, hold: bool = False, source: str =
 
 def _show(content: int) -> dict:
     """Switch the sign to one of its stored contents (chosen in the web page)."""
+    if not wifi.reachable(display.conn.host):   # say why, instead of "timed out" after many seconds
+        raise ValueError(f"Display unter {display.conn.host} nicht erreichbar. Kabel prüfen; nach dem Umstecken "
+                         "braucht der Computer wieder seine Adresse im Netz des Displays.")
     count = len(_stored()["items"]) or display.conn.read_composition().to_dict()["spot_count"]
     if not 1 <= content <= count:
         raise ValueError(f"Inhalt {content} gibt es nicht (1 bis {count})")
@@ -136,7 +181,8 @@ def _remember(spots: list):
             buf = io.BytesIO()
             images[len(images) // 3].save(buf, "PNG")
             png = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
-        items.append({"title": spot.get("name", "Spot"), "frames": len(spot.get("frames", [])), "png": png})
+        items.append({"title": spot.get("name", "Spot"), "frames": len(spot.get("frames", [])),
+                      "bytes": sum(map(len, spot.get("frames", []))), "png": png})
     _now_showing(1, source="Upload")
     try:
         os.makedirs(os.path.dirname(STORED_PATH), exist_ok=True)
@@ -211,6 +257,8 @@ def api(path: str, body: dict, method: str = "POST"):
     if path == "/api/scene/play" and method == "POST":
         _step("Bilder werden berechnet")
         return {"composition": d.play_scene(body, progress=_sent, log=lambda *_: None).to_dict()}
+    if path == "/api/estimate" and method == "POST":
+        return _estimate(body["names"])
     if path == "/api/show" and method == "POST":
         return _show(int(body["content"]))
     if path == "/api/projects":
@@ -292,7 +340,7 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             path = self.path.split("?")[0]
             # library file access never talks to the display, so it must not wait behind a slow device request
-            library = (path in ("/api/scenes", "/api/projects", "/api/projects/delete")
+            library = (path in ("/api/scenes", "/api/projects", "/api/projects/delete", "/api/estimate")
                        or path.startswith("/api/scenes/")) and not path.endswith("/play")
             uploads = method == "POST" and (path in ("/api/upload", "/api/text", "/api/scene/play", "/api/wifi/test",
                                                       "/api/artnet/load")
@@ -300,7 +348,7 @@ class Handler(SimpleHTTPRequestHandler):
             if path == "/api/progress":
                 result = {**PROGRESS, "seconds": time.time() - PROGRESS["start"]}
             elif path == "/api/stored":
-                result = {**_stored(), "current": CURRENT}
+                result = {**_stored(), "current": CURRENT, "capacity": CAPACITY}
             elif path == "/api/network":
                 result = _network()
             elif path == "/api/wifi":

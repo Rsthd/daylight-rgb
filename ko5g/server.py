@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
 import json
 import os
 import re
@@ -143,8 +144,12 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _handle_api(self, body, method="POST"):
         try:
-            with LOCK:
-                self._json(200, {"ok": True, **api(self.path.split("?")[0], body, method)})
+            path = self.path.split("?")[0]
+            # library file access never talks to the display, so it must not wait behind a slow device request
+            library = (path == "/api/scenes" or path.startswith("/api/scenes/")) and not path.endswith("/play")
+            with contextlib.nullcontext() if library else LOCK:
+                result = api(path, body, method)
+            self._json(200, {"ok": True, **result})
         except FileNotFoundError:
             self._json(404, {"ok": False, "error": "not found"})
         except KeyError as e:

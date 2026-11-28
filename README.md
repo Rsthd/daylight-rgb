@@ -60,7 +60,7 @@ $env:KO5G_HOST = "<display-ip>"
 .venv\Scripts\python -m ko5g.server --bind 127.0.0.1
 ```
 
-Runs on Windows, macOS and Linux. Text is drawn with Arial Bold (Windows, macOS) or DejaVu Sans Bold
+Runs on Windows, macOS and Linux (Linux untested). Text is drawn with Arial Bold (Windows, macOS) or DejaVu Sans Bold
 (Linux); set `KO5G_FONT` to the path of another `.ttf` file to change it.
 
 Network setup (static IP on the computer, finding the sign): [docs/hardware-setup.md](docs/hardware-setup.md).

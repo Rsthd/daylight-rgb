@@ -2,10 +2,14 @@
 
 The package `ko5g` needs Python 3.9+ and Pillow (`pip install -r requirements.txt`).
 
+Text is drawn with Arial Bold on Windows and macOS and DejaVu Sans Bold on Linux. Set the environment
+variable `KO5G_FONT` to the path of another TrueType file, or pass `font=` to `make_text_spot`, to use a
+different font.
+
 ## Command line
 
 ```sh
-export KO5G_HOST=<display-ip>                # or pass --display <ip>
+export KO5G_HOST=<display-ip>                # or pass --display <ip> (PowerShell: $env:KO5G_HOST = "<display-ip>")
 python -m ko5g status                        # size, panels, composition, position
 python -m ko5g text "Hello" --color 00ff00   # static text on every panel
 python -m ko5g text "Hello" --scroll --layout span

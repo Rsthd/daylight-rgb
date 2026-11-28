@@ -8,7 +8,26 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .protocol import Config
 
-DEFAULT_FONT = "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
+_FONT_CANDIDATES = [
+    os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "arialbd.ttf"),   # Windows
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",                            # macOS
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",                         # Debian, Ubuntu, Raspberry Pi OS
+    "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf",                                  # Fedora, Arch
+]
+
+
+def _default_font() -> str:
+    """A bold sans-serif TrueType font that exists on this system (override with KO5G_FONT)."""
+    env = os.environ.get("KO5G_FONT")
+    if env:
+        return env
+    for path in _FONT_CANDIDATES:
+        if os.path.exists(path):
+            return path
+    return "DejaVuSans-Bold.ttf"   # Pillow searches the system font directories for a bare name
+
+
+DEFAULT_FONT = _default_font()
 
 
 def parse_color(c) -> tuple:

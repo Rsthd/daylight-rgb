@@ -30,8 +30,17 @@ networksetup -listallnetworkservices          # find the adapter, e.g. "USB 10/1
 sudo networksetup -setmanual "<service>" <computer-ip> <netmask>
 ```
 
+Windows example (PowerShell as administrator):
+
+```powershell
+Get-NetAdapter                                # find the adapter, e.g. "Ethernet 2"
+New-NetIPAddress -InterfaceAlias "<adapter>" -IPAddress <computer-ip> -PrefixLength 24
+```
+
+Alternatively: Settings → Network & internet → Ethernet → IP assignment → Edit → Manual.
+
 `<computer-ip>` is a free address in the display's subnet (e.g. the display's address with a different
-last number) and `<netmask>` usually `255.255.255.0`.
+last number) and `<netmask>` usually `255.255.255.0` (prefix length 24).
 
 Leave the router field empty so that the computer keeps using its normal connection for the internet.
 
@@ -41,6 +50,9 @@ Check the connection:
 ping <display-ip>
 nc -z <display-ip> 2101 && echo "data port open"
 ```
+
+On Windows: `Test-NetConnection <display-ip> -Port 2101` (the data port is open if `TcpTestSucceeded`
+is `True`).
 
 If you don't know the display's address, look at the label or documentation of the installation, or ask
 the installer. The controller also offers its own Wi-Fi access point; its settings are shown in the web
@@ -60,6 +72,15 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 export KO5G_HOST=<display-ip>
 .venv/bin/python -m ko5g status
+```
+
+On Windows (PowerShell):
+
+```powershell
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+$env:KO5G_HOST = "<display-ip>"
+.venv\Scripts\python -m ko5g status
 ```
 
 `status` prints the size, the panels and the current composition. If it works, the setup is complete.

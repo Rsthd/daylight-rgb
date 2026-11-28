@@ -13,6 +13,11 @@ directly, with a protocol that was reconstructed for interoperability and docume
 *The example animation "Segelboot im Sonnenuntergang" on the real sign
 ([video](docs/media/demo.mp4)).*
 
+[![Snowy Christmas scene of Braunschweig with Santa flying over the buildings on a 288 x 16 sign](docs/media/christmas.gif)](docs/media/christmas.mp4)
+
+*"Weihnachten in Braunschweig" ([scene file](scenes/weihnachten-braunschweig.scene.json),
+[video](docs/media/christmas.mp4)): town hall, cathedral, palace and state theatre in the snow.*
+
 > Not affiliated with or endorsed by RGB Technology. Product names are trademarks of their owners.
 > Uploading content **replaces everything stored on the sign**, and the original content cannot be read
 > back. Use at your own risk.

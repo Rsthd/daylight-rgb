@@ -76,6 +76,7 @@ Network setup (static IP on the computer, finding the sign): [docs/hardware-setu
 | [scene-format.md](docs/scene-format.md) | the ko5g-scene animation format |
 | [web-ui.md](docs/web-ui.md) | the browser UI |
 | [ai-generation.md](docs/ai-generation.md) | generating scenes with the Claude CLI |
+| [lighting-console.md](docs/lighting-console.md) | Art-Net / sACN bridge and GDTF fixture (untested) |
 
 ## Status
 

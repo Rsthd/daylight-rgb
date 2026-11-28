@@ -35,8 +35,8 @@
   </section>
 
   <form class="controls" id="controls" role="tabpanel" aria-labelledby="tabText" autocomplete="off" onsubmit="return false">
-    <fieldset class="col col-text">
-      <legend>Text</legend>
+    <div class="col col-text" role="group" aria-labelledby="h-text">
+      <h2 class="col-title" id="h-text">Text</h2>
 
       <div class="panel-tabs" id="panelTabs" role="radiogroup" aria-label="Panel bearbeiten" hidden></div>
 
@@ -87,10 +87,10 @@
         <span class="field-label">Blinken <output id="blinkOut"></output></span>
         <input type="range" name="z-blinkHz" min="0.5" max="4" step="0.5">
       </label>
-    </fieldset>
+    </div>
 
-    <fieldset class="col col-color">
-      <legend>Farbe</legend>
+    <div class="col col-color" role="group" aria-labelledby="h-color">
+      <h2 class="col-title" id="h-color">Farbe</h2>
       <div class="seg" role="radiogroup" aria-label="Farbart">
         <label><input type="radio" name="z-colorMode" value="solid"><span>Eine Farbe</span></label>
         <label><input type="radio" name="z-colorMode" value="gradient"><span>Verlauf</span></label>
@@ -109,10 +109,10 @@
         <span class="field-label" id="bgLabel">Hintergrund</span>
         <div class="swatches small" data-field="bg" role="radiogroup" aria-labelledby="bgLabel"></div>
       </div>
-    </fieldset>
+    </div>
 
-    <fieldset class="col col-display">
-      <legend>Anzeige</legend>
+    <div class="col col-display" role="group" aria-labelledby="h-display">
+      <h2 class="col-title" id="h-display">Anzeige</h2>
       <div class="field">
         <span class="field-label">Aufteilung der drei Panels</span>
         <div class="layout-opts" role="radiogroup" aria-label="Aufteilung">
@@ -139,7 +139,7 @@
         <button type="button" class="quiet" id="clock">Auf jetzt stellen</button>
         <p class="result" id="clockResult" aria-live="polite"></p>
       </div>
-    </fieldset>
+    </div>
   </form>
 
   <section class="scenes" id="scenesPanel" role="tabpanel" aria-labelledby="tabScenes" hidden>

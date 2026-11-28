@@ -11,6 +11,7 @@
 <script type="module" src="app.js"></script>
 <script type="module" src="wifi-ui.js"></script>
 <script type="module" src="status-ui.js"></script>
+<script type="module" src="artnet-ui.js"></script>
 </head>
 <body>
 <header class="top">
@@ -19,6 +20,7 @@
     <button type="button" role="tab" id="tabStatus" aria-controls="statusPanel" aria-selected="false">Status</button>
     <button type="button" role="tab" id="tabText" aria-controls="controls" aria-selected="true">Text</button>
     <button type="button" role="tab" id="tabScenes" aria-controls="scenesPanel" aria-selected="false">Animationen</button>
+    <button type="button" role="tab" id="tabArtnet" aria-controls="artnetPanel" aria-selected="false">Art-Net</button>
   </nav>
   <p class="conn" id="conn" data-state="wait"><span class="conn-dot" aria-hidden="true"></span><span id="connText">Suche das Display …</span></p>
 </header>
@@ -175,6 +177,55 @@
     </div>
   </section>
 
+  <section class="status artnet" id="artnetPanel" role="tabpanel" aria-labelledby="tabArtnet" hidden>
+    <form class="col" id="anForm" autocomplete="off">
+      <h2 class="col-title">Art-Net</h2>
+      <label class="check"><input type="checkbox" id="anOn"><span>Lichtpult darf das Display steuern</span></label>
+      <div class="an-grid">
+        <label class="wifi-input">Net (0–127)<input type="number" id="anNet" min="0" max="127" required></label>
+        <label class="wifi-input">Subnet (0–15)<input type="number" id="anSubnet" min="0" max="15" required></label>
+        <label class="wifi-input">Universe (0–15)<input type="number" id="anUniverse" min="0" max="15" required></label>
+      </div>
+      <p class="hint" id="anPort"></p>
+      <label class="wifi-input">DMX-Startadresse (1–509)<input type="number" id="anAddress" min="1" max="509" required></label>
+      <label class="wifi-input">Nur von dieser IP (leer = alle)<input type="text" id="anSource" spellcheck="false"></label>
+      <div class="scene-actions"><button type="submit" class="quiet strong">Übernehmen</button></div>
+      <p class="result" id="anResult" aria-live="polite"></p>
+      <dl class="facts">
+        <dt>Empfang</dt><dd id="anState">–</dd>
+        <dt>DMX</dt><dd id="anValues">–</dd>
+        <dt>Display</dt><dd id="anMessage">–</dd>
+      </dl>
+    </form>
+    <div class="col">
+      <h2 class="col-title">Auf dem Display</h2>
+      <div class="an-now" id="anNow" hidden>
+        <span class="field-label">Läuft gerade <output id="anNowSource"></output></span>
+        <img id="anNowImage" alt="">
+        <b id="anNowTitle"></b>
+      </div>
+      <ol id="anStored" class="an-stored"></ol>
+      <p class="hint" id="anStoredHint"></p>
+      <p class="result err" id="anShowResult" aria-live="polite"></p>
+      <h2 class="col-title">Projekte</h2>
+      <p class="hint" id="anNoProjects">Noch keine Projekte. Stell unten Inhalte zusammen und speichere sie unter einem Namen.</p>
+      <ul id="anProjects" class="an-projects"></ul>
+      <p class="result" id="anLoadResult" aria-live="polite"></p>
+
+      <h2 class="col-title">Zusammenstellen</h2>
+      <p class="hint">Animationen in der gewünschten Reihenfolge anklicken.</p>
+      <div id="anScenes" class="an-cards"></div>
+      <div class="an-actions">
+        <ol id="anPicked" class="an-picked"></ol>
+        <input type="text" id="anProjectName" placeholder="Name des Projekts" maxlength="60" aria-label="Name des Projekts">
+        <button type="button" class="quiet strong" id="anSaveProject" disabled>Projekt speichern</button>
+        <button type="button" class="quiet" id="anLoad" disabled>Auf Display laden</button>
+      </div>
+      <p class="result" id="anProjectResult" aria-live="polite"></p>
+      <p class="hint">Kanäle: 1 Content, 2 Mode (ab 128 Bild halten), 3+4 Frame. Während der Show muss der Computer dauerhaft mit dem Display verbunden sein.</p>
+    </div>
+  </section>
+
   <section class="scenes" id="scenesPanel" role="tabpanel" aria-labelledby="tabScenes" hidden>
     <form class="ai" id="aiForm" autocomplete="off">
       <label for="aiPrompt" class="ai-title">Mit Claude erzeugen</label>
@@ -241,6 +292,7 @@
       <p id="summary"></p>
       <p id="warn" class="warn" aria-live="polite"></p>
     </div>
+    <button type="button" id="saveText" class="save-text">In Bibliothek speichern</button>
     <button type="button" id="send" class="send"><span class="send-led" aria-hidden="true"></span><span id="sendLabel">Auf Display senden</span></button>
   </div>
 </footer>

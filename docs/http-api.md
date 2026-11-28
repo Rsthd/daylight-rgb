@@ -144,6 +144,12 @@ reachable) and goes back afterwards. Start the server with the sign's address in
 | GET | `/api/wifi` | – | settings without passwords |
 | POST | `/api/wifi` | `{enabled, ssid, password, return_ssid, return_password}` | save (from this computer only) |
 | POST | `/api/wifi/test` | `{}` | join the sign's Wi-Fi, check the sign, go back |
+| GET | `/api/stored` | – | what this server last stored on the sign `{at, items, current}` |
+| POST | `/api/show` | `{content}` | switch to stored content number (1 = first) |
+| GET | `/api/projects` | – | projects `[{name, scenes}]`; scene order = content numbers |
+| POST | `/api/projects` | `{name, scenes}` | create or overwrite a project |
+| POST | `/api/projects/delete` | `{name}` | delete a project (scenes stay) |
+| POST | `/api/artnet/load` | `{names}` | store these library scenes on the sign |
 | GET | `/api/network` | – | `{host, local_ip, same_subnet, reachable, busy, wifi}` for the status screen |
 | GET | `/api/progress` | – | state of the current or last upload `{id, active, text, spot, frame, frames, error, seconds}` |
 

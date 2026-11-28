@@ -1,15 +1,19 @@
 // Progress bar for uploads: polls GET /api/progress while a request is running.
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-let box, label, bar, hideTimer;
+let box, label, percent, fill, hideTimer;
 
 function build() {
-  box = document.createElement('div');
-  box.className = 'progress';
+  const div = (className) => Object.assign(document.createElement('div'), { className });
+  box = div('progress');
   box.setAttribute('role', 'status');
+  const head = div('progress-head');
   label = document.createElement('span');
-  bar = document.createElement('progress');
-  bar.max = 1;
-  box.append(label, bar);
+  percent = document.createElement('b');
+  head.append(label, percent);
+  const track = div('progress-track');
+  fill = div('progress-fill');
+  track.append(fill);
+  box.append(head, track);
   document.body.append(box);
 }
 
@@ -17,20 +21,21 @@ async function read() {
   try { return await (await fetch('/api/progress')).json(); } catch { return null; }
 }
 
-function show(text, value) {
+function show(text, value, state = '') {
   if (!box) build();
   box.hidden = false;
+  box.dataset.state = state;
+  box.toggleAttribute('data-busy', value == null);    // unknown duration: moving bar
   label.textContent = text;
-  if (value == null) bar.removeAttribute('value');   // unknown duration: moving bar
-  else bar.value = value;
+  percent.textContent = value == null || state === 'error' ? '' : `${Math.round(value * 100)} %`;
+  fill.style.width = value == null ? '' : `${state === 'error' ? 100 : value * 100}%`;
 }
 
 function describe(p) {
   const secs = ` (${Math.round(p.seconds)} s)`;
   if (p.frames) {
-    const part = p.frame / p.frames;
-    const spot = p.spot > 0 ? `Szene ${p.spot + 1}, ` : '';
-    return [`${p.text}: ${spot}Bild ${p.frame} von ${p.frames}, ${Math.round(part * 100)} %${secs}`, part];
+    const spot = p.spot > 0 ? `Inhalt ${p.spot + 1}, ` : '';
+    return [`${p.text}: ${spot}Bild ${p.frame} von ${p.frames}${secs}`, p.frame / p.frames];
   }
   return [`${p.text}${secs}`, null];
 }
@@ -61,11 +66,11 @@ export async function withProgress(request, done = 'Fertig, auf dem Display gesp
       result = { ok: true };
     }
     running = false;
-    show(done, 1);
+    show(done, 1, 'done');
     return result;
   } catch (e) {
     running = false;
-    show(`Fehlgeschlagen: ${e.message}`, 0);
+    show(`Fehlgeschlagen: ${e.message}`, 0, 'error');
     throw e;
   } finally {
     running = false;

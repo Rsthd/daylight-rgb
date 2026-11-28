@@ -197,7 +197,7 @@ class Connection:
         return reply
 
     # -- read ---------------------------------------------------------------
-    def _read(self, code: int, expect: int, min_len: int, tries: int = 10) -> bytes:
+    def _read(self, code: int, expect: int | None, min_len: int, tries: int = 10) -> bytes:
         """Read command with retries: the controller sends nothing while it is busy writing."""
         r = b""
         for _ in range(tries):
@@ -211,7 +211,9 @@ class Connection:
         return Config.parse(self._read(CMD_RETURN_CONFIG, 709, 689))
 
     def read_composition(self) -> Composition:
-        return Composition.parse(self._read(CMD_RETURN_COMP, 10866, 6))
+        # the reply grows with the number of spots (10866 B with 1, 11346 B with 9), so read until the sign is
+        # silent: bytes left unread are delivered on the next connection and break that command's reply
+        return Composition.parse(self._read(CMD_RETURN_COMP, None, 6))
 
     def read_position(self) -> dict:
         r = self._read(CMD_RETURN_POSITION, 63, 10)

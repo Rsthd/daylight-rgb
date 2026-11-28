@@ -3,6 +3,7 @@ import { pixelLine } from './font5x8.js';
 import { LedPreview } from './preview.js';
 import * as api from './api.js';
 import { initScenes } from './scenes-ui.js';
+import { fileName, sequenceToScene } from './library.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -72,7 +73,7 @@ const scenes = initScenes({
   setCanSend(ok) { sceneCanSend = ok; updateSendButton(); },
 });
 
-const TABS = { status: '#tabStatus', text: '#tabText', scenes: '#tabScenes' };
+const TABS = { status: '#tabStatus', text: '#tabText', scenes: '#tabScenes', artnet: '#tabArtnet' };
 function setMode(m) {
   if (!TABS[m]) m = 'text';
   mode = m;
@@ -83,7 +84,9 @@ function setMode(m) {
     $(id).tabIndex = name === m ? 0 : -1;
   }
   document.body.dataset.screen = m;
+  $('#saveText').hidden = m !== 'text';
   $('#statusPanel').hidden = m !== 'status';
+  $('#artnetPanel').hidden = m !== 'artnet';
   $('#controls').hidden = m !== 'text';
   $('#scenesPanel').hidden = !sc;
   renderHistory();
@@ -286,6 +289,24 @@ function updateSendButton() {
   b.disabled = sending || (mode === 'scenes' ? !sceneCanSend : !seq || seq.tooLong);
 }
 
+// ---------- save a text to the library ----------
+$('#saveText').addEventListener('click', async () => {
+  if (!seq || seq.tooLong) return;
+  const suggested = [state.zones[0].text, state.zones[0].text2].filter(Boolean).join(' ') || 'Text';
+  const title = window.prompt('Unter welchem Namen in der Bibliothek speichern?', suggested)?.trim();
+  if (!title) return;
+  const name = fileName(title);
+  try {
+    const { scenes: existing } = await api.listScenes();
+    if (existing.some((s) => s.name === name) && !window.confirm(`„${name}“ gibt es schon. Überschreiben?`)) return;
+    await api.saveScene(name, sequenceToScene(title, seq, config.width, config.height));
+    $('#warn').textContent = `„${title}“ ist in der Bibliothek gespeichert.`;
+    document.dispatchEvent(new Event('library-changed'));
+  } catch (err) {
+    $('#warn').textContent = `Nicht gespeichert: ${err.message}`;
+  }
+});
+
 // ---------- transport ----------
 $('#play').addEventListener('click', () => {
   preview.setPlaying(!preview.playing);
@@ -305,7 +326,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 async function send() {
-  if (sending || mode === 'status') return;
+  if (sending || mode === 'status' || mode === 'artnet') return;
   if (mode === 'scenes' ? !sceneCanSend : !seq || seq.tooLong) return;
   sending = true;
   const b = $('#send');

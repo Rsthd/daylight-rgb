@@ -22,6 +22,7 @@ class Display:
             raise ValueError("no display address: pass host=... or set KO5G_HOST")
         self.conn = Connection(host, port)
         self._cfg: Config | None = None
+        self.on_stored = None        # callback(spots) after a successful upload
 
     # -- state ------------------------------------------------------------------------
     @property
@@ -62,6 +63,8 @@ class Display:
         """Replace the composition with `spots`; then apply mode/params (repeats or start times)."""
         mode = MODES.get(mode, mode)
         comp = self.conn.upload(self.config, spots, MODE_MANUAL_SPOTS, progress=progress, log=log)
+        if self.on_stored:
+            self.on_stored(spots)
         if mode != MODE_MANUAL_SPOTS or params:
             import time
             self.conn.wait_ready()  # controller is busy right after storing frames

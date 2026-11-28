@@ -2,6 +2,7 @@
 import { renderDoc, Renderer } from './scene.js';
 import { UNIT_MS } from './render.js';
 import * as api from './api.js';
+import { thumbURL } from './library.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const fmt = (n, d = 1) => n.toLocaleString('de-DE', { maximumFractionDigits: d });
@@ -30,19 +31,6 @@ export function slug(s) {
   return t || 'animation';
 }
 
-function thumbURL(doc, W, H, panels) {
-  const r = new Renderer(doc, W, H, panels);
-  const sc = doc.scenes[0];
-  const rgb = r.render(sc, Math.floor(Number(sc.frames) / 3));
-  const c = document.createElement('canvas');
-  c.width = W; c.height = H;
-  const g = c.getContext('2d');
-  const img = g.createImageData(W, H);
-  for (let i = 0; i < W * H; i++) img.data.set([rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2], 255], i * 4);
-  g.putImageData(img, 0, 0);
-  return c.toDataURL('image/png');
-}
-
 /**
  * ctx: {preview, size() -> {W, H, panels}, setSummary(text, warn), setDraft(html), setCanSend(bool)}
  */
@@ -63,6 +51,8 @@ export function initScenes(ctx) {
   let lastSent = JSON.parse(localStorage.getItem('daylight.sceneSent') || 'null');
 
   const sig = () => (cur ? JSON.stringify(cur.doc) : '');
+
+  document.addEventListener('library-changed', () => loadLibrary());
 
   // ---------- library ----------
   async function loadLibrary(selectName) {

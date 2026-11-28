@@ -49,7 +49,7 @@ upload). A client should poll a cheap read command (e.g. `0x0D`) until it answer
 | `0x04` | ChangeDateTime | 7 B (§7) | `aa aa` | verified |
 | `0x06` | SwitchSpotFrame | 5 B (§6) | `aa aa` / `cc cc` | verified |
 | `0x07` | NewComp | 8759 B (§5.1) | `aa aa` | verified |
-| `0x08` | ReturnComp | – | 10866 B composition (§4) | verified |
+| `0x08` | ReturnComp | – | composition (§4), 10806 + 60 x spots B | verified |
 | `0x09` | ChangeCompMode | 7731 B (§5.4) | `aa aa` | verified (auto, manual) |
 | `0x0B` | AddSpot | 70 B (§5.2) | `aa aa` | verified |
 | `0x0C` | ShowAddresses | 1 B on/off | ? | from app |
@@ -89,7 +89,10 @@ A **fragment** is the area driven by one module address: board width / fragments
 height / fragments down (16 x 8 px for board type 4). Fragments are numbered row by row across the whole
 display. Physically separate panels show up as runs of fragment columns on different ports.
 
-## 4. Composition (`0x08`, 10866 bytes)
+## 4. Composition (`0x08`)
+
+The length is 10806 + 60 bytes per spot (observed: 10866 B with 1 spot, 11346 B with 9). Read it completely:
+unread bytes are delivered on the next connection.
 
 A composition is the playlist stored on the controller: a number of **spots** (animations), each made
 of **frames**, plus the playback mode.

@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 import base64
 import contextlib
+import io
 import json
 import os
 import re
@@ -20,7 +21,9 @@ from PIL import Image
 
 from . import Display, MODES
 from . import frames as fr
+from . import projects
 from . import wifi
+from . import artnet_service
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WEB = os.path.join(ROOT, "web")
@@ -82,6 +85,7 @@ MODEL_RE = re.compile(r"^[a-z][a-z0-9.\-\[\]]{0,63}$")
 PROGRESS = {"id": 0, "active": False, "text": "", "spot": 0, "frame": 0, "frames": 0, "error": None, "start": 0.0}
 
 
+ARTNET: artnet_service.Service | None = None
 LAST_CHECK = None   # result of the last time the sign was needed: {ok, error, at}
 
 
@@ -94,6 +98,59 @@ def _sent(spot: int, i: int, n: int):
         _step("Display speichert")
     else:
         _step("Übertragen", spot, i, n)
+
+
+STORED_PATH = os.path.expanduser("~/.config/ko5g/stored.json")
+
+
+CURRENT = None   # what this server last switched to: {content, frame, hold, source, at}
+
+
+def _now_showing(content: int, frame: int = 0, hold: bool = False, source: str = "Art-Net"):
+    global CURRENT
+    CURRENT = {"content": content, "frame": frame, "hold": hold, "source": source, "at": time.time()}
+
+
+def _show(content: int) -> dict:
+    """Switch the sign to one of its stored contents (chosen in the web page)."""
+    count = len(_stored()["items"]) or display.conn.read_composition().to_dict()["spot_count"]
+    if not 1 <= content <= count:
+        raise ValueError(f"Inhalt {content} gibt es nicht (1 bis {count})")
+    display.conn.change_comp_mode(MODES["manual_spots"], count)
+    reply = display.goto(content - 1, 0)
+    if reply[:2] != b"\xaa\xaa":
+        raise ValueError(f"Das Display hat den Wechsel nicht bestätigt ({reply[:2].hex(' ') or 'keine Antwort'})")
+    if ARTNET:
+        ARTNET.overridden()
+    _now_showing(content, source="Website")
+    return {"current": CURRENT}
+
+
+def _remember(spots: list):
+    """The sign cannot be read back, so note what was sent, with a small picture per content."""
+    items = []
+    for spot in spots:
+        images, png = spot.get("images") or [], None
+        if images:
+            buf = io.BytesIO()
+            images[len(images) // 3].save(buf, "PNG")
+            png = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+        items.append({"title": spot.get("name", "Spot"), "frames": len(spot.get("frames", [])), "png": png})
+    _now_showing(1, source="Upload")
+    try:
+        os.makedirs(os.path.dirname(STORED_PATH), exist_ok=True)
+        with open(STORED_PATH, "w", encoding="utf-8") as f:
+            json.dump({"at": time.time(), "items": items}, f)
+    except OSError as e:
+        print(f"could not note the stored content: {e}")
+
+
+def _stored() -> dict:
+    try:
+        with open(STORED_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {"at": 0, "items": []}
 
 
 def _checked(error):
@@ -153,6 +210,28 @@ def api(path: str, body: dict, method: str = "POST"):
     if path == "/api/scene/play" and method == "POST":
         _step("Bilder werden berechnet")
         return {"composition": d.play_scene(body, progress=_sent, log=lambda *_: None).to_dict()}
+    if path == "/api/show" and method == "POST":
+        return _show(int(body["content"]))
+    if path == "/api/projects":
+        if method == "POST":
+            return {"projects": projects.save(body.get("name", ""), body.get("scenes"),
+                                              lambda n: bool(NAME_RE.match(n)) and os.path.exists(_scene_path(n)))}
+        return {"projects": projects.load()}
+    if path == "/api/projects/delete":
+        return {"projects": projects.delete(body.get("name", ""))}
+    if path == "/api/artnet/load":
+        from .scene import load, to_spots
+        _step("Bilder werden berechnet")
+        spots = []
+        missing = [n for n in body["names"] if not os.path.exists(_scene_path(n))]
+        if missing:
+            raise ValueError("nicht mehr in der Bibliothek: " + ", ".join(missing))
+        for name in body["names"]:
+            spots += to_spots(load(_scene_path(name)), d.config)[0]
+        if not spots:
+            raise ValueError("nichts ausgewählt")
+        d.upload(spots, "manual_spots", progress=_sent, log=lambda *_: None)
+        return {"contents": [s["name"] for s in spots]}
     if path == "/api/wifi/test":
         if not wifi.load()["enabled"]:
             raise ValueError("Der WLAN-Wechsel ist ausgeschaltet")
@@ -212,15 +291,23 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             path = self.path.split("?")[0]
             # library file access never talks to the display, so it must not wait behind a slow device request
-            library = (path == "/api/scenes" or path.startswith("/api/scenes/")) and not path.endswith("/play")
-            uploads = method == "POST" and (path in ("/api/upload", "/api/text", "/api/scene/play", "/api/wifi/test")
+            library = (path in ("/api/scenes", "/api/projects", "/api/projects/delete")
+                       or path.startswith("/api/scenes/")) and not path.endswith("/play")
+            uploads = method == "POST" and (path in ("/api/upload", "/api/text", "/api/scene/play", "/api/wifi/test",
+                                                      "/api/artnet/load")
                                             or path.startswith("/api/scenes/") and path.endswith("/play"))
             if path == "/api/progress":
                 result = {**PROGRESS, "seconds": time.time() - PROGRESS["start"]}
+            elif path == "/api/stored":
+                result = {**_stored(), "current": CURRENT}
             elif path == "/api/network":
                 result = _network()
             elif path == "/api/wifi":
                 result = self._wifi(body, method)
+            elif path == "/api/artnet":
+                if method == "POST":
+                    self._only_local()
+                result = ARTNET.save(body) if method == "POST" else ARTNET.state()
             else:
                 with contextlib.nullcontext() if library else LOCK:
                     if not uploads:
@@ -235,6 +322,8 @@ class Handler(SimpleHTTPRequestHandler):
                             with wifi.session(display.conn.host, log=_wifi_log):
                                 result = api(path, body, method)
                             _checked(None)
+                            if ARTNET and path != "/api/wifi/test":
+                                ARTNET.content_changed()
                         except Exception as e:
                             _checked(str(e))
                             PROGRESS["error"] = str(e)
@@ -250,14 +339,17 @@ class Handler(SimpleHTTPRequestHandler):
             traceback.print_exc()
             self._json(500, {"ok": False, "error": str(e)})
 
+    def _only_local(self):
+        """Settings of this computer: only from this computer, and only as real JSON
+        (other web sites cannot send that content type without permission)."""
+        if self.client_address[0] not in ("127.0.0.1", "::1") or \
+                not self.headers.get("Content-Type", "").startswith("application/json"):
+            raise PermissionError("Einstellungen nur von diesem Computer aus änderbar")
+
     def _wifi(self, body, method):
         if method != "POST":
             return wifi.public()
-        # changing the network of this computer: only from this computer, and only as real JSON
-        # (other web sites cannot send that content type without permission)
-        if self.client_address[0] not in ("127.0.0.1", "::1") or \
-                not self.headers.get("Content-Type", "").startswith("application/json"):
-            raise PermissionError("WLAN-Einstellungen nur von diesem Computer aus änderbar")
+        self._only_local()
         return wifi.save(body)
 
     def end_headers(self):
@@ -268,7 +360,8 @@ class Handler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def log_request(self, code="-", size="-"):
-        if not self.path.startswith(("/api/progress", "/api/network")):   # polled all the time
+        quiet = self.path.startswith(("/api/progress", "/api/network")) or self.command == "GET" and self.path in ("/api/artnet", "/api/stored")
+        if not quiet:   # polled all the time
             super().log_request(code, size)
 
     def do_GET(self):
@@ -331,12 +424,14 @@ def main():
     ap.add_argument("--allow-remote-generate", action="store_true",
                     help="allow /api/generate (Claude CLI, costs money) from other computers, not only localhost")
     a = ap.parse_args()
-    global ALLOW_REMOTE_GENERATE
+    global ALLOW_REMOTE_GENERATE, ARTNET
     ALLOW_REMOTE_GENERATE = a.allow_remote_generate
     if not a.display:
         ap.error("no display address: use --display <ip> or set KO5G_HOST")
     display = Display(a.display)
     os.makedirs(WEB, exist_ok=True)
+    display.on_stored = _remember
+    ARTNET = artnet_service.Service(display, LOCK, on_shown=_now_showing)
     print(f"ko5g API on http://{a.bind}:{a.port}  ->  display {a.display}")
     ThreadingHTTPServer((a.bind, a.port), Handler).serve_forever()
 

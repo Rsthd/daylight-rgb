@@ -99,13 +99,28 @@ Use an address for the computer that neither the display nor another computer on
    .venv/bin/pip install -r requirements.txt
    ```
 
-2. Plug in the cable and give the adapter a static address, without a router/gateway:
+2. Plug in the cable and give the adapter a static address, without a router/gateway. First check
+   whether it already has one in the display's subnet; the setting is kept, so this is only needed once
+   per computer and adapter:
 
-   | System | How |
-   |---|---|
-   | macOS | `sudo networksetup -setmanual "<service>" <computer-ip> <netmask>` |
-   | Linux | `sudo ip addr add <computer-ip>/24 dev <interface>` (lasts until reboot) |
-   | Windows | enter the address in the adapter's IPv4 properties |
+   | System | Check | Set (only if missing) |
+   |---|---|---|
+   | macOS | `networksetup -getinfo "<service>"` | `sudo networksetup -setmanual "<service>" <computer-ip> <netmask>` |
+   | Linux | `ip -4 addr show <interface>` | `sudo ip addr add <computer-ip>/24 dev <interface>` (lasts until reboot) |
+   | Windows | `Get-NetIPAddress -InterfaceAlias "<adapter>" -AddressFamily IPv4` | see below |
+
+   An address starting with `169.254.` means the adapter has no static address yet: the display has no
+   DHCP server, so Windows and macOS fall back to such an automatic address, which cannot reach the sign.
+
+   On Windows, find the adapter with `Get-NetAdapter` (for example "Ethernet" for a USB Ethernet
+   adapter) and run in a PowerShell **as administrator**:
+
+   ```powershell
+   New-NetIPAddress -InterfaceAlias "<adapter>" -IPAddress <computer-ip> -PrefixLength 24
+   ```
+
+   or use Settings → Network & internet → Ethernet → IP assignment → Edit → Manual, switch on IPv4 and
+   enter `<computer-ip>` and the subnet mask `255.255.255.0`; leave gateway and DNS empty.
 
 3. Check the connection. `status` should print the size of the sign:
 
@@ -114,6 +129,9 @@ Use an address for the computer that neither the display nor another computer on
    KO5G_HOST=<display-ip> .venv/bin/python -m ko5g status
    ```
 
+   On Windows: `Test-NetConnection <display-ip> -Port 2101` must show `TcpTestSucceeded : True`. In a test
+   on Windows 11 the ping failed although the data port was open, so trust the port test.
+
 4. Start the server and open <http://127.0.0.1:8080>:
 
    ```sh
@@ -121,7 +139,7 @@ Use an address for the computer that neither the display nor another computer on
    ```
 
 On Windows set the variable separately (PowerShell: `$env:KO5G_HOST = "<display-ip>"`) and use
-`.venv\Scripts\python`. The project has not been tested on Linux or Windows.
+`.venv\Scripts\python`. Tested on Windows 11 with a USB Ethernet adapter; not tested on Linux.
 
 What a clone does not bring along:
 

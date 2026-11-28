@@ -113,11 +113,27 @@ def special_buffer_size(cfg: Config) -> int:
     return cfg.width * (cfg.height // ph) * pw * 3
 
 
+# Measured on the sign (firmware 01.25): (number in the picture header, milliseconds the picture stays).
+# It is not a fixed unit; between and beyond the measured points the value is interpolated linearly.
+_MEASURED = [(6, 17.2), (45, 46.9), (896, 1048.0)]
+
+
+def device_duration(units: int) -> int:
+    """Header value that shows a picture for `units` x 10 ms."""
+    ms = units * 10
+    i = 1
+    while i < len(_MEASURED) - 1 and ms > _MEASURED[i][1]:
+        i += 1
+    (v0, t0), (v1, t1) = _MEASURED[i - 1], _MEASURED[i]
+    return max(1, min(65535, round(v0 + (ms - t0) * (v1 - v0) / (t1 - t0))))
+
+
 def frame_packet(index: int, data: bytes, duration: int, special: bytes | None = None,
                  special_size: int = 0, compress: bool = False) -> bytes:
     """8-byte header (frame no., compressed flag, special flag, data length, duration) + data.
     Special frames: data padded to `special_size`, then the 66-byte trailer.
     compress: RLE if it is smaller than 90 % of the raw data (as the vendor app does)."""
+    duration = device_duration(duration)
     flag = 0
     if compress and not special:
         enc = rle_encode(data)
@@ -263,7 +279,7 @@ def merge_frames(images: list, durations) -> list:
 
 def build_spot(cfg: Config, images: list, duration, name: str = "Spot", special: Special | None = None,
                compress: bool = True, merge: bool = True) -> dict:
-    """duration: units of 10 ms, one value for all frames or a list per frame."""
+    """duration: units of 10 ms, one value for all frames or a list per frame (converted for the sign)."""
     trailer = special.trailer() if special else None
     size = special_buffer_size(cfg) if special else 0
     pairs = merge_frames(images, duration) if merge else list(

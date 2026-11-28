@@ -154,7 +154,7 @@ Frames are sent **without** the `Ko5G` header, back to back on one connection, e
 | 2 | 1 | compressed flag (1 = RLE, see below) |
 | 3 | 1 | special flag (1 = special frame, §5.5) |
 | 4 | 2 | length of the pixel data that follows |
-| 6 | 2 | duration in units of **10 ms** (verified) |
+| 6 | 2 | duration, not in a fixed unit; measured: 6 -> 17 ms, 45 -> 47 ms, 896 -> 1048 ms |
 | 8 | n | pixel data |
 
 **Pixel data** is 8-bit RGB (3 bytes per pixel), ordered **fragment by fragment**:

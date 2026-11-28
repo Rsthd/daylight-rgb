@@ -48,6 +48,21 @@ export KO5G_HOST=<display-ip>
 .venv/bin/python -m ko5g.server --bind 127.0.0.1         # web UI at http://localhost:8080
 ```
 
+On Windows (PowerShell):
+
+```powershell
+git clone https://github.com/henriSchulz/daylight-rgb.git; cd daylight-rgb
+python -m venv .venv; .venv\Scripts\pip install -r requirements.txt
+$env:KO5G_HOST = "<display-ip>"
+
+.venv\Scripts\python -m ko5g status
+.venv\Scripts\python -m ko5g text "Hello" --color 00ff00 --scroll
+.venv\Scripts\python -m ko5g.server --bind 127.0.0.1
+```
+
+Runs on Windows, macOS and Linux. Text is drawn with Arial Bold (Windows, macOS) or DejaVu Sans Bold
+(Linux); set `KO5G_FONT` to the path of another `.ttf` file to change it.
+
 Network setup (static IP on the computer, finding the sign): [docs/hardware-setup.md](docs/hardware-setup.md).
 
 ## Documentation
